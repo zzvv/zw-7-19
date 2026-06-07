@@ -80,7 +80,7 @@ function addWidgetByType(type, x, y) {
     'chart-pie': { width: 320, height: 280, props: { title: '饼图', type: 'pie' } },
     number: { width: 200, height: 80, props: { value: 12345, title: '数值指标', fontSize: 48, color: '#00ffcc' } },
     clock: { width: 220, height: 50, props: { format: 'YYYY-MM-DD HH:mm:ss' } },
-    border: { width: 400, height: 300, props: { color: '#409eff', style: 'tech' } }
+    border: { width: 400, height: 300, props: { color: '#409eff', style: 'tech', bg: 'rgba(13,27,42,0.6)', borderColor: '#409eff', borderWidth: 1, radius: 0 } }
   }
   const d = defs[type] || { width: 100, height: 100, props: {} }
   store.addWidget(type, x, y, d)

@@ -67,7 +67,6 @@
           <div class="prop-row">
             <span class="prop-key">颜色</span>
             <el-color-picker v-model="fontForm.color" size="small" />
-            <span class="support-badge" v-if="fontForm.color && !allSupport('color')">部分</span>
           </div>
           <div class="prop-row">
             <span class="prop-key">字号</span>
@@ -94,7 +93,7 @@
             <span class="prop-hint" v-if="!borderSupported">所选组件不支持边框属性</span>
             <span class="prop-hint" v-else>({{ borderSupportCount }}/{{ store.selectedIds.length }} 个组件支持)</span>
           </div>
-          <div class="prop-row">
+          <div class="prop-row" v-if="bgSupported">
             <span class="prop-key">背景</span>
             <el-color-picker v-model="borderForm.bg" size="small" show-alpha />
           </div>
@@ -102,11 +101,11 @@
             <span class="prop-key">边框色</span>
             <el-color-picker v-model="borderForm.borderColor" size="small" />
           </div>
-          <div class="prop-row">
+          <div class="prop-row" v-if="borderWidthSupported">
             <span class="prop-key">线宽</span>
             <el-slider v-model="borderForm.borderWidth" :min="0" :max="10" :step="1" style="flex:1;margin-left:8px" />
           </div>
-          <div class="prop-row">
+          <div class="prop-row" v-if="radiusSupported">
             <span class="prop-key">圆角</span>
             <el-slider v-model="borderForm.radius" :min="0" :max="50" :step="1" style="flex:1;margin-left:8px" />
           </div>
@@ -126,10 +125,12 @@ import { useEditorStore } from '../../stores/editor.js'
 const store = useEditorStore()
 const activeTab = ref('base')
 
-const FONT_PROPS = ['color', 'fontSize', 'align']
-const BORDER_PROPS = ['bg', 'borderColor', 'borderWidth', 'radius']
-const FONT_TYPES = ['text', 'number']
-const BORDER_TYPES = ['rect', 'border']
+const TEXT_ONLY_PROPS = ['align']
+const FONT_BASE_PROPS = ['color', 'fontSize']
+const FONT_ALL_PROPS = [...FONT_BASE_PROPS, ...TEXT_ONLY_PROPS]
+const RECT_BORDER_PROPS = ['bg', 'borderColor', 'borderWidth', 'radius']
+
+const RECT_TYPES = ['rect', 'border']
 
 const baseForm = reactive({
   x: null,
@@ -154,29 +155,19 @@ const borderForm = reactive({
 })
 
 const fontSupportCount = computed(() => {
-  return store.selectedWidgets.filter(w => FONT_TYPES.includes(w.type)).length
-})
-
-const borderSupportCount = computed(() => {
-  return store.selectedWidgets.filter(w => BORDER_TYPES.includes(w.type)).length
+  return store.selectedWidgets.filter(w => ['text', 'number'].includes(w.type)).length
 })
 
 const fontSupported = computed(() => fontSupportCount.value > 0)
-const borderSupported = computed(() => borderSupportCount.value > 0)
+const alignSupported = computed(() => store.selectedWidgets.some(w => w.type === 'text'))
 
-const alignSupported = computed(() => {
-  return store.selectedWidgets.some(w => w.type === 'text')
+const borderSupportCount = computed(() => {
+  return store.selectedWidgets.filter(w => RECT_TYPES.includes(w.type)).length
 })
-
-function allSupport(prop) {
-  if (FONT_PROPS.includes(prop)) {
-    return store.selectedWidgets.every(w => FONT_TYPES.includes(w.type))
-  }
-  if (BORDER_PROPS.includes(prop)) {
-    return store.selectedWidgets.every(w => BORDER_TYPES.includes(w.type))
-  }
-  return true
-}
+const borderSupported = computed(() => borderSupportCount.value > 0)
+const bgSupported = computed(() => borderSupported.value)
+const borderWidthSupported = computed(() => borderSupported.value)
+const radiusSupported = computed(() => borderSupported.value)
 
 function placeholder(field) {
   const vals = store.selectedWidgets.map(w => w[field]).filter(v => v !== undefined && v !== null)
@@ -191,7 +182,9 @@ const hasFontChanges = computed(() => {
 })
 
 const hasBorderChanges = computed(() => {
-  return borderSupported.value && (borderForm.bg !== null || borderForm.borderColor !== null || borderForm.borderWidth !== null || borderForm.radius !== null)
+  if (!borderSupported.value) return false
+  return borderForm.bg !== null || borderForm.borderColor !== null ||
+         borderForm.borderWidth !== null || borderForm.radius !== null
 })
 
 function applyPosition() {
@@ -231,46 +224,53 @@ function applyVisible() {
 }
 
 function applyFont() {
-  const propsPatch = {}
-  if (fontForm.color !== null) propsPatch.color = fontForm.color
-  if (fontForm.fontSize !== null) propsPatch.fontSize = fontForm.fontSize
-  if (fontForm.align !== null) propsPatch.align = fontForm.align
-  if (Object.keys(propsPatch).length > 0) {
-    const fontIds = store.selectedWidgets.filter(w => FONT_TYPES.includes(w.type)).map(w => w.id)
-    if (propsPatch.align !== undefined) {
-      const textIds = store.selectedWidgets.filter(w => w.type === 'text').map(w => w.id)
-      const alignPatch = { align: propsPatch.align }
-      const otherPatch = { ...propsPatch }
-      delete otherPatch.align
-      if (Object.keys(otherPatch).length > 0) {
-        store.batchUpdateWidgetProps(otherPatch, FONT_PROPS, fontIds)
-      }
-      if (textIds.length > 0) {
-        store.batchUpdateWidgetProps(alignPatch, ['align'], textIds)
-      }
-    } else {
-      store.batchUpdateWidgetProps(propsPatch, FONT_PROPS, fontIds)
+  const hasBaseFontChange = fontForm.color !== null || fontForm.fontSize !== null
+  const hasAlignChange = fontForm.align !== null
+  if (!hasBaseFontChange && !hasAlignChange) return
+
+  store.snapshot()
+
+  const textIds = store.selectedWidgets.filter(w => w.type === 'text').map(w => w.id)
+  const numberIds = store.selectedWidgets.filter(w => w.type === 'number').map(w => w.id)
+
+  if (hasBaseFontChange) {
+    const basePatch = {}
+    if (fontForm.color !== null) basePatch.color = fontForm.color
+    if (fontForm.fontSize !== null) basePatch.fontSize = fontForm.fontSize
+    const fontIds = [...textIds, ...numberIds]
+    if (fontIds.length > 0) {
+      store.batchUpdateWidgetProps(basePatch, FONT_BASE_PROPS, fontIds, false)
     }
-    fontForm.color = null
-    fontForm.fontSize = null
-    fontForm.align = null
   }
+
+  if (hasAlignChange && textIds.length > 0) {
+    store.batchUpdateWidgetProps({ align: fontForm.align }, TEXT_ONLY_PROPS, textIds, false)
+  }
+
+  fontForm.color = null
+  fontForm.fontSize = null
+  fontForm.align = null
 }
 
 function applyBorder() {
+  if (!hasBorderChanges.value) return
+
+  store.snapshot()
+
+  const ids = store.selectedWidgets.filter(w => RECT_TYPES.includes(w.type)).map(w => w.id)
   const propsPatch = {}
   if (borderForm.bg !== null) propsPatch.bg = borderForm.bg
   if (borderForm.borderColor !== null) propsPatch.borderColor = borderForm.borderColor
   if (borderForm.borderWidth !== null) propsPatch.borderWidth = borderForm.borderWidth
   if (borderForm.radius !== null) propsPatch.radius = borderForm.radius
-  if (Object.keys(propsPatch).length > 0) {
-    const borderIds = store.selectedWidgets.filter(w => BORDER_TYPES.includes(w.type)).map(w => w.id)
-    store.batchUpdateWidgetProps(propsPatch, BORDER_PROPS, borderIds)
-    borderForm.bg = null
-    borderForm.borderColor = null
-    borderForm.borderWidth = null
-    borderForm.radius = null
+  if (Object.keys(propsPatch).length > 0 && ids.length > 0) {
+    store.batchUpdateWidgetProps(propsPatch, RECT_BORDER_PROPS, ids, false)
   }
+
+  borderForm.bg = null
+  borderForm.borderColor = null
+  borderForm.borderWidth = null
+  borderForm.radius = null
 }
 </script>
 

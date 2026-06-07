@@ -72,8 +72,8 @@ export const useEditorStore = defineStore('editor', () => {
     if (patch.props) w.props = { ...w.props, ...patch.props }
   }
 
-  function batchUpdateWidgets(patch, filter = null) {
-    snapshot()
+  function batchUpdateWidgets(patch, filter = null, autoSnapshot = true) {
+    if (autoSnapshot) snapshot()
     const ids = filter && filter.length ? filter : selectedIds.value
     for (const id of ids) {
       const w = widgets.value.find(i => i.id === id)
@@ -83,8 +83,8 @@ export const useEditorStore = defineStore('editor', () => {
     }
   }
 
-  function batchUpdateWidgetProps(propsPatch, supportedPropKeys = null, filter = null) {
-    snapshot()
+  function batchUpdateWidgetProps(propsPatch, supportedPropKeys = null, filter = null, autoSnapshot = true) {
+    if (autoSnapshot) snapshot()
     const ids = filter && filter.length ? filter : selectedIds.value
     for (const id of ids) {
       const w = widgets.value.find(i => i.id === id)
