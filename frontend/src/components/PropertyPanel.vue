@@ -2,7 +2,7 @@
   <div class="property-panel">
     <div class="panel-title">属性</div>
     <div v-if="store.selectedIds.length === 0" class="empty">未选中组件</div>
-    <div v-else-if="store.selectedIds.length > 1" class="empty">已选择 {{ store.selectedIds.length }} 个组件</div>
+    <BatchStylePanel v-else-if="store.selectedIds.length > 1" class="batch-wrap" />
     <template v-else>
       <el-tabs v-model="activeTab" stretch>
         <el-tab-pane label="基础" name="base">
@@ -57,6 +57,7 @@ import RectStyle from './panels/RectStyle.vue'
 import NumberStyle from './panels/NumberStyle.vue'
 import NumberData from './panels/NumberData.vue'
 import ClockStyle from './panels/ClockStyle.vue'
+import BatchStylePanel from './panels/BatchStylePanel.vue'
 
 const store = useEditorStore()
 const activeTab = ref('base')
@@ -143,5 +144,11 @@ function updateProps(props) {
   width: 28px;
   text-align: right;
   flex-shrink: 0;
+}
+.batch-wrap {
+  flex: 1;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
 }
 </style>

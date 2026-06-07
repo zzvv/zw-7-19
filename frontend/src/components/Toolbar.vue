@@ -13,10 +13,10 @@
         </el-button>
       </el-button-group>
       <el-divider direction="vertical" />
-      <el-button size="small" @click="copyWidget" :disabled="store.selectedIds.length === 0">
+      <el-button size="small" @click="copyWidget" :disabled="!store.selectedIds?.length">
         <el-icon><CopyDocument /></el-icon> 复制
       </el-button>
-      <el-button size="small" @click="deleteWidget" :disabled="store.selectedIds.length === 0">
+      <el-button size="small" @click="deleteWidget" :disabled="!store.selectedIds?.length">
         <el-icon><Delete /></el-icon> 删除
       </el-button>
       <el-divider direction="vertical" />
@@ -60,8 +60,8 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 const store = useEditorStore()
 const router = useRouter()
 
-const canUndo = computed(() => store.historyIndex > 0)
-const canRedo = computed(() => store.historyIndex < store.history.length - 1)
+const canUndo = computed(() => (store.historyIndex ?? -1) > 0)
+const canRedo = computed(() => (store.historyIndex ?? -1) < ((store.history?.length ?? 1) - 1))
 
 function copyWidget() {
   for (const id of store.selectedIds) {

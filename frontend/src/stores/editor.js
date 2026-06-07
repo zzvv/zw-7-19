@@ -60,6 +60,48 @@ export const useEditorStore = defineStore('editor', () => {
     if (patch.props) w.props = { ...w.props, ...patch.props }
   }
 
+  function applyPatchToWidget(w, patch) {
+    if (patch.x !== undefined) w.x = patch.x
+    if (patch.y !== undefined) w.y = patch.y
+    if (patch.width !== undefined) w.width = patch.width
+    if (patch.height !== undefined) w.height = patch.height
+    if (patch.rotate !== undefined) w.rotate = patch.rotate
+    if (patch.zIndex !== undefined) w.zIndex = patch.zIndex
+    if (patch.visible !== undefined) w.visible = patch.visible
+    if (patch.locked !== undefined) w.locked = patch.locked
+    if (patch.props) w.props = { ...w.props, ...patch.props }
+  }
+
+  function batchUpdateWidgets(patch, filter = null) {
+    snapshot()
+    const ids = filter && filter.length ? filter : selectedIds.value
+    for (const id of ids) {
+      const w = widgets.value.find(i => i.id === id)
+      if (w && !w.locked) {
+        applyPatchToWidget(w, patch)
+      }
+    }
+  }
+
+  function batchUpdateWidgetProps(propsPatch, supportedPropKeys = null, filter = null) {
+    snapshot()
+    const ids = filter && filter.length ? filter : selectedIds.value
+    for (const id of ids) {
+      const w = widgets.value.find(i => i.id === id)
+      if (w && !w.locked) {
+        const merged = {}
+        for (const key of Object.keys(propsPatch)) {
+          if (supportedPropKeys === null || supportedPropKeys.includes(key)) {
+            merged[key] = propsPatch[key]
+          }
+        }
+        if (Object.keys(merged).length > 0) {
+          w.props = { ...w.props, ...merged }
+        }
+      }
+    }
+  }
+
   function removeWidget(id) {
     snapshot()
     widgets.value = widgets.value.filter(w => w.id !== id)
@@ -138,7 +180,9 @@ export const useEditorStore = defineStore('editor', () => {
 
   return {
     canvasWidth, canvasHeight, scale, widgets, selectedIds, selectedWidgets,
+    history, historyIndex,
     addWidget, updateWidget, removeWidget, selectWidget, moveBy,
-    bringToFront, sendToBack, undo, redo, exportJSON, importJSON, clearCanvas, snapshot
+    bringToFront, sendToBack, undo, redo, exportJSON, importJSON, clearCanvas, snapshot,
+    batchUpdateWidgets, batchUpdateWidgetProps
   }
 })
